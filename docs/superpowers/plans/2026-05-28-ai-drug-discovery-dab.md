@@ -250,7 +250,7 @@ resources:
       channel: CURRENT
       libraries:
         - notebook:
-            path: ../notebooks/2.0_ProteinData_ETL
+            path: ../notebooks/2.0_ProteinData_ETL.ipynb
       event_log:
         catalog: ${var.catalog}
         schema: ${var.schema}
@@ -347,7 +347,7 @@ resources:
       tasks:
         - task_key: download_fasta
           notebook_task:
-            notebook_path: ../notebooks/1.0_Download_UNIPROT_fasta
+            notebook_path: ../notebooks/1.0_Download_UNIPROT_fasta.ipynb
             base_parameters:
               catalog_name: ${var.catalog}
               schema_name: ${var.schema}
@@ -364,7 +364,7 @@ resources:
             - task_key: etl_pipeline
           job_cluster_key: gpu_single_node
           notebook_task:
-            notebook_path: ../notebooks/3.0_TransformerCNN_Protein_Classification
+            notebook_path: ../notebooks/3.0_TransformerCNN_Protein_Classification.ipynb
             base_parameters:
               catalog_name: ${var.catalog}
               schema_name: ${var.schema}
@@ -475,7 +475,7 @@ databricks fs ls dbfs:/Volumes/mmt_aws_usw2/ai_driven_drug_discovery/protein_seq
 Expected: lists at least one `.fasta` (or `.fasta.gz`) file from the UniProt download.
 
 ```bash
-databricks tables list --catalog-name mmt_aws_usw2 --schema-name ai_driven_drug_discovery -o json | jq -r '.[].full_name' | sort
+databricks tables list mmt_aws_usw2 ai_driven_drug_discovery -o json | jq -r '.[].full_name' | sort
 ```
 
 Expected: includes the SDP output tables defined by notebook 2.0 (bronze/silver/gold protein tables — exact names depend on the notebook) and the `proteindata_etl_event_log` table. If notebook 3.0 writes a predictions table, it appears here too.
