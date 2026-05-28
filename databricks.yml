@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/databricks/cli/main/bundle/schema/jsonschema.json
+bundle:
+  name: ai-driven-drug-discovery
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - notebooks/**
+    - resources/**
+
+variables:
+  catalog:
+    description: Unity Catalog to write into.
+    default: mmt_aws_usw2
+  schema:
+    description: Schema for all tables, volumes, and event logs.
+    default: ai_driven_drug_discovery
+  volume:
+    description: Volume for raw FASTA downloads.
+    default: protein_seq
+
+workspace:
+  host: https://fevm-mmt-aws-usw2.cloud.databricks.com
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://fevm-mmt-aws-usw2.cloud.databricks.com
+
+  prod:
+    mode: production
+    workspace:
+      host: https://fevm-mmt-aws-usw2.cloud.databricks.com
+      root_path: /Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      user_name: ${workspace.current_user.userName}
