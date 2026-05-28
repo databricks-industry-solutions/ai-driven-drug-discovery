@@ -7,7 +7,7 @@
 **Branch:** `dab-workflow` (cut from `origin/main`)
 **Target workspace:** `https://fevm-mmt-aws-usw2.cloud.databricks.com`
 **Target catalog:** `mmt_aws_usw2`
-**Green E2E baseline:** Job run `85802858698410` (4 min wall clock, all 3 tasks SUCCESS, all 6 expected tables created)
+**Green E2E baseline:** Job run `1100884372481330` (with `configuration:`-block refactor; all 3 tasks SUCCESS). Prior baseline `85802858698410` (4 min, with hardcoded `catalog_name` in notebook 2.0) is superseded.
 
 ## Goal
 
@@ -202,7 +202,6 @@ databricks bundle run ai_drug_discovery_pipeline -t prod
 - Notebooks 4.0 and 5.0 (UDF + external endpoint) — can be appended as additional job tasks once the external `az_openai_gpt4o` endpoint exists.
 - Scheduled trigger.
 - CI: `databricks bundle validate` in GitHub Actions on PRs.
-- Thread bundle variables into the SDP pipeline via a `configuration:` block and read them with `spark.conf.get(...)` in `notebooks/2.0_ProteinData_ETL.ipynb`, removing the hardcoded `catalog_name = "mmt_aws_usw2"` in that notebook.
 
 ## Post-implementation deviations
 
@@ -217,16 +216,16 @@ The original design assumed an unconstrained workspace. The actual deploy to `fe
 Additional in-flight fixes captured in the git history:
 
 - `notebooks/utils.py` now pre-checks via `SHOW CATALOGS / SCHEMAS / VOLUMES` before `CREATE ... IF NOT EXISTS`, because the metastore has no default storage and the bare `CREATE` errors even when the resource already exists.
-- `notebooks/2.0_ProteinData_ETL.ipynb` had `catalog_name` commented out as a placeholder — uncommented and set to `mmt_aws_usw2`. The SDP retried this 5x with `NameError` before the fix.
+- `notebooks/2.0_ProteinData_ETL.ipynb` originally had `catalog_name` commented out as a placeholder. First fix hardcoded `mmt_aws_usw2` (5 retry-failures cleared). Final fix threaded bundle variables into the SDP via a `configuration:` block on `resources/proteindata_etl_pipeline.yml` (keys `bundle.catalog`, `bundle.schema`, `bundle.volume`) and rewrote cell 6 to read them with `spark.conf.get(...)` — no workspace-specific constants left in the notebook.
 
 ### Workspace-specific values to update when forking
 
-A user forking this DAB to a different workspace needs to update these five values:
+A user forking this DAB to a different workspace needs to update these three values:
 
 | Where | What |
 |---|---|
 | `databricks.yml` `workspace.host` | New workspace URL |
-| `databricks.yml` `variables.catalog.default` | New catalog name |
+| `databricks.yml` `variables.catalog.default` | New catalog name (also flows into the SDP `configuration:` block automatically) |
 | `databricks.yml` `variables.cluster_policy_id.default` | New cluster policy ID (or pass via `--var`) |
-| `notebooks/utils.py` `CATALOG_NAME` | New catalog name (used by interactive runs only) |
-| `notebooks/2.0_ProteinData_ETL.ipynb` cell 6 `catalog_name` | New catalog name (until the SDP configuration-block follow-up lands) |
+
+`notebooks/utils.py` `CATALOG_NAME` is also workspace-specific but only affects interactive (non-bundle) runs; the bundle path overrides via `base_parameters`.

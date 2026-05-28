@@ -7,6 +7,10 @@ resources:
       serverless: true
       photon: true
       channel: CURRENT
+      configuration:
+        bundle.catalog: ${var.catalog}
+        bundle.schema: ${var.schema}
+        bundle.volume: ${var.volume}
       libraries:
         - notebook:
             path: ../notebooks/2.0_ProteinData_ETL.ipynb
