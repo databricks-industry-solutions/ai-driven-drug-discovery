@@ -9,6 +9,22 @@ resources:
         removeAfter: "2026-12-31"
 
       job_clusters:
+        - job_cluster_key: cpu_download
+          new_cluster:
+            spark_version: 15.4.x-scala2.12
+            node_type_id: m5d.large
+            num_workers: 0
+            data_security_mode: SINGLE_USER
+            aws_attributes:
+              availability: ON_DEMAND
+              zone_id: auto
+            spark_conf:
+              spark.databricks.cluster.profile: singleNode
+              spark.master: "local[*]"
+            custom_tags:
+              ResourceClass: SingleNode
+              removeAfter: "2026-12-31"
+
         - job_cluster_key: gpu_single_node
           new_cluster:
             spark_version: 15.4.x-gpu-ml-scala2.12
@@ -27,6 +43,7 @@ resources:
 
       tasks:
         - task_key: download_fasta
+          job_cluster_key: cpu_download
           notebook_task:
             notebook_path: ../notebooks/1.0_Download_UNIPROT_fasta.ipynb
             base_parameters:
