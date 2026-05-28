@@ -2,11 +2,12 @@
 
 **Date:** 2026-05-28
 **Author:** ram.goli@databricks.com
-**Status:** Approved
+**Status:** Implemented (with deviations — see "Post-implementation deviations" at end)
 **Repo:** databricks-industry-solutions/ai-driven-drug-discovery
 **Branch:** `dab-workflow` (cut from `origin/main`)
 **Target workspace:** `https://fevm-mmt-aws-usw2.cloud.databricks.com`
 **Target catalog:** `mmt_aws_usw2`
+**Green E2E baseline:** Job run `85802858698410` (4 min wall clock, all 3 tasks SUCCESS, all 6 expected tables created)
 
 ## Goal
 
@@ -201,3 +202,31 @@ databricks bundle run ai_drug_discovery_pipeline -t prod
 - Notebooks 4.0 and 5.0 (UDF + external endpoint) — can be appended as additional job tasks once the external `az_openai_gpt4o` endpoint exists.
 - Scheduled trigger.
 - CI: `databricks bundle validate` in GitHub Actions on PRs.
+- Thread bundle variables into the SDP pipeline via a `configuration:` block and read them with `spark.conf.get(...)` in `notebooks/2.0_ProteinData_ETL.ipynb`, removing the hardcoded `catalog_name = "mmt_aws_usw2"` in that notebook.
+
+## Post-implementation deviations
+
+The original design assumed an unconstrained workspace. The actual deploy to `fevm-mmt-aws-usw2` forced three architectural changes which are now reflected in the code but not in the section bodies above:
+
+1. **No job clusters; single shared all-purpose cluster instead.** The workspace's only cluster policy ("Personal Compute", `policy_id 000760D953920638`) fixes `cluster_type` to `all-purpose` and rejects job clusters with `PERMISSION_DENIED`. Replaced the planned `gpu_single_node` job cluster with a `resources.clusters.shared_compute` resource referenced from both notebook tasks via `existing_cluster_id`. The cluster auto-terminates after 30 minutes.
+
+2. **GPU node downgraded `g4dn.4xlarge` → `g4dn.xlarge`.** The policy's `node_type_id` allowlist only includes `i3.*` and `g4dn.xlarge`. The Transformer+CNN classification in notebook 3.0 still fits comfortably on a single T4 (16GB GPU mem).
+
+3. **Task 1 (`download_fasta`) is NOT on serverless.** The workspace's default serverless base environment is broken (`Workspace base environment dbe_... not found`) and notebook tasks can't override it. Task 1 runs on the same shared all-purpose cluster as task 3. Task 2 (the SDP pipeline) is unaffected — it uses its own serverless SDP compute.
+
+Additional in-flight fixes captured in the git history:
+
+- `notebooks/utils.py` now pre-checks via `SHOW CATALOGS / SCHEMAS / VOLUMES` before `CREATE ... IF NOT EXISTS`, because the metastore has no default storage and the bare `CREATE` errors even when the resource already exists.
+- `notebooks/2.0_ProteinData_ETL.ipynb` had `catalog_name` commented out as a placeholder — uncommented and set to `mmt_aws_usw2`. The SDP retried this 5x with `NameError` before the fix.
+
+### Workspace-specific values to update when forking
+
+A user forking this DAB to a different workspace needs to update these five values:
+
+| Where | What |
+|---|---|
+| `databricks.yml` `workspace.host` | New workspace URL |
+| `databricks.yml` `variables.catalog.default` | New catalog name |
+| `databricks.yml` `variables.cluster_policy_id.default` | New cluster policy ID (or pass via `--var`) |
+| `notebooks/utils.py` `CATALOG_NAME` | New catalog name (used by interactive runs only) |
+| `notebooks/2.0_ProteinData_ETL.ipynb` cell 6 `catalog_name` | New catalog name (until the SDP configuration-block follow-up lands) |

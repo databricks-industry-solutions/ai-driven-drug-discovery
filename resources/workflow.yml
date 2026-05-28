@@ -2,7 +2,7 @@ resources:
   clusters:
     shared_compute:
       cluster_name: ai_drug_discovery_shared
-      policy_id: 000760D953920638
+      policy_id: ${var.cluster_policy_id}
       spark_version: 15.4.x-gpu-ml-scala2.12
       node_type_id: g4dn.xlarge
       num_workers: 0
