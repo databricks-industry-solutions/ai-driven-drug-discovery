@@ -110,10 +110,20 @@ def setup_uc_paths(use_widgets: bool = True, print_endpoint: bool = False, silen
                 f"  - {', '.join(missing_configs)}"
             )
     
-    # Create UC resources if they don't exist (using global spark object)
-    spark.sql(f"CREATE CATALOG IF NOT EXISTS {catalog_name}")
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {catalog_name}.{schema_name}")
-    spark.sql(f"CREATE VOLUME IF NOT EXISTS {catalog_name}.{schema_name}.{volume_name}")
+    # Create UC resources if they don't exist (using global spark object).
+    # Check existence first because IF NOT EXISTS still requires metastore default
+    # storage to be configured on some workspaces.
+    existing_catalogs = {r[0] for r in spark.sql("SHOW CATALOGS").collect()}
+    if catalog_name not in existing_catalogs:
+        spark.sql(f"CREATE CATALOG IF NOT EXISTS {catalog_name}")
+
+    existing_schemas = {r[0] for r in spark.sql(f"SHOW SCHEMAS IN {catalog_name}").collect()}
+    if schema_name not in existing_schemas:
+        spark.sql(f"CREATE SCHEMA IF NOT EXISTS {catalog_name}.{schema_name}")
+
+    existing_volumes = {r[1] for r in spark.sql(f"SHOW VOLUMES IN {catalog_name}.{schema_name}").collect()}
+    if volume_name not in existing_volumes:
+        spark.sql(f"CREATE VOLUME IF NOT EXISTS {catalog_name}.{schema_name}.{volume_name}")
     
     # Calculate derived paths
     volume_location = f"/Volumes/{catalog_name}/{schema_name}/{volume_name}"
