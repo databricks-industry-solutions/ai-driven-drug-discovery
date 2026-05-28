@@ -1,0 +1,16 @@
+resources:
+  pipelines:
+    proteindata_etl:
+      name: proteindata_etl
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      photon: true
+      channel: CURRENT
+      libraries:
+        - notebook:
+            path: ../notebooks/2.0_ProteinData_ETL.ipynb
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${var.schema}
+        name: proteindata_etl_event_log
